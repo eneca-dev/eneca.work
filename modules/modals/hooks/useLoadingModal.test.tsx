@@ -12,6 +12,51 @@ const loading: Loading = {
   section_id: 'section-1',
 }
 
+describe('useLoadingModal: manual date validation', () => {
+  it.each([
+    ['', 'Укажите дату начала'],
+    ['2026-02-30', 'Укажите существующую дату начала'],
+    ['2026-02-29', 'Укажите существующую дату начала'],
+    ['2026-13-01', 'Укажите существующую дату начала'],
+    ['2026-00-10', 'Укажите существующую дату начала'],
+    ['2026-12-00', 'Укажите существующую дату начала'],
+    ['0000-01-01', 'Укажите существующую дату начала'],
+    ['01.12.2026', 'Укажите существующую дату начала'],
+    ['2026-12-01T00:00:00Z', 'Укажите существующую дату начала'],
+  ])('rejects invalid start %s', (startDate, message) => {
+    const { result } = renderHook(() => useLoadingModal({ mode: 'edit', initialLoading: loading }))
+    act(() => result.current.setFormField('startDate', startDate))
+    let valid = true
+    act(() => { valid = result.current.validateForm() })
+    expect(valid).toBe(false)
+    expect(result.current.errors.startDate).toBe(message)
+  })
+
+  it.each(['', '2026-02-30', '2026-02-29'])('rejects invalid end %s', (endDate) => {
+    const { result } = renderHook(() => useLoadingModal({ mode: 'edit', initialLoading: loading }))
+    act(() => result.current.setFormField('endDate', endDate))
+    let valid = true
+    act(() => { valid = result.current.validateForm() })
+    expect(valid).toBe(false)
+    expect(result.current.errors.endDate).toBeTruthy()
+  })
+
+  it.each([
+    ['2028-02-29', '2028-02-29'],
+    ['2026-12-01', '2027-02-28'],
+  ])('accepts a real period %s — %s', (startDate, endDate) => {
+    const { result } = renderHook(() => useLoadingModal({ mode: 'edit', initialLoading: loading }))
+    act(() => {
+      result.current.setFormField('startDate', startDate)
+      result.current.setFormField('endDate', endDate)
+    })
+    let valid = false
+    act(() => { valid = result.current.validateForm() })
+    expect(valid).toBe(true)
+    expect(result.current.errors).toEqual({})
+  })
+})
+
 describe('useLoadingModal: prospective work', () => {
   it('creates an ordinary loading by default', () => {
     const { result } = renderHook(() => useLoadingModal({ mode: 'create' }))

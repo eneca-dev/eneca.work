@@ -1,8 +1,12 @@
 "use client"
 
-import React, { useEffect, useMemo, useRef, useState } from "react"
+import React, { useEffect, useId, useMemo, useRef, useState } from "react"
+import { createPortal } from 'react-dom'
 import { cn } from "@/lib/utils"
-import { Info } from "lucide-react"
+import { CalendarDays, Info } from "lucide-react"
+import { parseISO } from 'date-fns'
+import { parseLoadingPeriodInput } from '../../lib/loading-dates'
+import { LoadingPeriodInput } from './LoadingPeriodInput'
 import {
   Tooltip,
   TooltipContent,
@@ -11,6 +15,15 @@ import {
 } from "@/components/ui/tooltip"
 
 export type DateRange = { from: Date | null; to: Date | null }
+
+function formatRangeValue(value: DateRange | null): string {
+  if (value?.from && value.to) {
+    return `${value.from.toLocaleDateString('ru-RU')} - ${value.to.toLocaleDateString('ru-RU')}`
+  }
+  if (value?.from) return `${value.from.toLocaleDateString('ru-RU')} - …`
+  if (value?.to) return `… - ${value.to.toLocaleDateString('ru-RU')}`
+  return ''
+}
 
 interface DateRangePickerProps {
   value: DateRange | null
@@ -21,6 +34,9 @@ interface DateRangePickerProps {
   inputClassName?: string
   renderToBody?: boolean
   hideSingleDateActions?: boolean
+  disabled?: boolean
+  inputId?: string
+  error?: string
 }
 
 export const DateRangePicker: React.FC<DateRangePickerProps> = ({
@@ -32,16 +48,39 @@ export const DateRangePicker: React.FC<DateRangePickerProps> = ({
   inputClassName,
   renderToBody = true,
   hideSingleDateActions = false,
+  disabled = false,
+  inputId,
+  error,
 }) => {
+  const generatedId = useId()
+  const fieldId = inputId ?? generatedId
+  const [inputDraft, setInputDraft] = useState<{ text: string; rangeKey: string } | null>(null)
+  const [showInputError, setShowInputError] = useState(false)
+  const inputValue = formatRangeValue(value)
+  // Keep partially typed text only for the range it produced; external resets win.
+  const activeDraft = inputDraft?.rangeKey === inputValue ? inputDraft : null
+  const inputError = activeDraft ? parseLoadingPeriodInput(activeDraft.text).error : undefined
+  const visibleError = inputError && (showInputError || error) ? inputError : error
+
+  useEffect(() => {
+    if (inputDraft && inputDraft.rangeKey !== inputValue) {
+      setInputDraft(null)
+      setShowInputError(false)
+    }
+  }, [inputDraft, inputValue])
   const [open, setOpen] = useState(false)
   const [openUpward, setOpenUpward] = useState(false)
   const [selectedDate, setSelectedDate] = useState<Date | null>(null)
   const [draggedBoundary, setDraggedBoundary] = useState<'from' | 'to' | null>(null)
   const [dragOverDate, setDragOverDate] = useState<Date | null>(null)
-  const autoScrollIntervalRef = useRef<NodeJS.Timeout | null>(null)
+  const autoScrollIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null)
   const wrapperRef = useRef<HTMLDivElement>(null)
   const popupRef = useRef<HTMLDivElement>(null)
   const [recalcKey, setRecalcKey] = useState(0)
+
+  useEffect(() => {
+    if (disabled) setOpen(false)
+  }, [disabled])
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
@@ -90,6 +129,13 @@ export const DateRangePicker: React.FC<DateRangePickerProps> = ({
   }, [])
 
   const handleInputClick = () => {
+    if (disabled) return
+    if (!open) {
+      const anchor = value?.from ?? value?.to
+      if (anchor && !isNaN(anchor.getTime())) {
+        setCurrentMonth(new Date(anchor.getFullYear(), anchor.getMonth(), 1))
+      }
+    }
     if (!open && wrapperRef.current) {
       const rect = wrapperRef.current.getBoundingClientRect()
       const spaceBelow = window.innerHeight - rect.bottom
@@ -121,6 +167,25 @@ export const DateRangePicker: React.FC<DateRangePickerProps> = ({
     return { from, to }
   }, [value])
 
+  const applyCalendarRange = (range: DateRange) => {
+    setInputDraft(null)
+    setShowInputError(false)
+    onChange(range)
+  }
+
+  const handleTextChange = (text: string) => {
+    const parsed = parseLoadingPeriodInput(text)
+    const range = {
+      from: parsed.startDate ? parseISO(parsed.startDate) : null,
+      to: parsed.endDate ? parseISO(parsed.endDate) : null,
+    }
+    setInputDraft({ text, rangeKey: formatRangeValue(range) })
+    setShowInputError(false)
+    setOpen(false)
+    // Incomplete input clears the form dates so Save cannot reuse a previous period.
+    onChange(range)
+  }
+
   const onSelectDate = (d: Date) => {
     const clicked = new Date(d.getFullYear(), d.getMonth(), d.getDate())
 
@@ -133,21 +198,21 @@ export const DateRangePicker: React.FC<DateRangePickerProps> = ({
     // Второй клик — автосохраняем полный диапазон и закрываем календарь
     const fromTime = Math.min(selectedDate.getTime(), clicked.getTime())
     const toTime = Math.max(selectedDate.getTime(), clicked.getTime())
-    onChange({ from: new Date(fromTime), to: new Date(toTime) })
+    applyCalendarRange({ from: new Date(fromTime), to: new Date(toTime) })
     setSelectedDate(null)
     setOpen(false)
   }
 
   const saveAsStartDate = () => {
     if (!selectedDate) return
-    onChange({ from: selectedDate, to: null })
+    applyCalendarRange({ from: selectedDate, to: null })
     setSelectedDate(null)
     setOpen(false)
   }
 
   const saveAsEndDate = () => {
     if (!selectedDate) return
-    onChange({ from: null, to: selectedDate })
+    applyCalendarRange({ from: null, to: selectedDate })
     setSelectedDate(null)
     setOpen(false)
   }
@@ -192,9 +257,9 @@ export const DateRangePicker: React.FC<DateRangePickerProps> = ({
       // Проверяем, что новая начальная дата не позже конечной
       if (newTo && newDate.getTime() > newTo.getTime()) {
         // Можно поменять местами или просто отменить
-        onChange({ from: newTo, to: newDate })
+        applyCalendarRange({ from: newTo, to: newDate })
       } else {
-        onChange({ from: newDate, to: newTo })
+        applyCalendarRange({ from: newDate, to: newTo })
       }
     } else {
       // Перетаскиваем конечную дату
@@ -202,9 +267,9 @@ export const DateRangePicker: React.FC<DateRangePickerProps> = ({
       // Проверяем, что новая конечная дата не раньше начальной
       if (newFrom && newDate.getTime() < newFrom.getTime()) {
         // Можно поменять местами или просто отменить
-        onChange({ from: newDate, to: newFrom })
+        applyCalendarRange({ from: newDate, to: newFrom })
       } else {
-        onChange({ from: newFrom, to: newDate })
+        applyCalendarRange({ from: newFrom, to: newDate })
       }
     }
 
@@ -395,30 +460,52 @@ export const DateRangePicker: React.FC<DateRangePickerProps> = ({
     )
   }
 
-  let inputValue = ""
-  if (value && value.from && value.to) {
-    inputValue = `${value.from.toLocaleDateString("ru-RU")} - ${value.to.toLocaleDateString("ru-RU")}`
-  } else if (value && value.from) {
-    inputValue = `${value.from.toLocaleDateString("ru-RU")} - …`
-  } else if (value && value.to) {
-    inputValue = `… - ${value.to.toLocaleDateString("ru-RU")}`
-  }
-
   return (
     <div className="relative" ref={wrapperRef} style={{ width: inputWidth }}>
-      <input
-        readOnly
-        value={inputValue}
-        placeholder={placeholder}
-        onClick={handleInputClick}
-        className={cn(
-          inputClassName
-            ? "w-full cursor-pointer"
-            : "w-full p-2 border border-input rounded-md bg-background text-foreground cursor-pointer focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 placeholder:text-muted-foreground text-sm",
-          inputClassName
-        )}
-      />
-      {open && (!renderToBody ? (
+      <div className="relative">
+        <LoadingPeriodInput
+          id={fieldId}
+          type="text"
+          disabled={disabled}
+          aria-label={inputId ? undefined : 'Период загрузки'}
+          aria-required="true"
+          aria-invalid={!!visibleError}
+          aria-describedby={visibleError ? `${fieldId}-error` : undefined}
+          autoComplete="off"
+          value={activeDraft?.text ?? inputValue}
+          placeholder={placeholder}
+          onValueChange={handleTextChange}
+          onBlur={() => setShowInputError(true)}
+          onKeyDown={(event) => {
+            if (event.key === 'ArrowDown' && !open) {
+              event.preventDefault()
+              handleInputClick()
+            } else if (event.key === 'Escape') {
+              setOpen(false)
+            }
+          }}
+          className={cn(
+            inputClassName
+              ? "w-full"
+              : "w-full p-2 border border-input rounded-md bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 placeholder:text-muted-foreground text-sm disabled:cursor-not-allowed disabled:opacity-50",
+            inputClassName,
+            'min-w-0 pr-10',
+            visibleError && 'border-red-500'
+          )}
+        />
+        <button
+          type="button"
+          aria-label="Открыть календарь периода загрузки"
+          aria-expanded={open}
+          disabled={disabled}
+          onClick={handleInputClick}
+          className="absolute right-1 top-1/2 -translate-y-1/2 rounded p-1.5 text-muted-foreground hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          <CalendarDays className="h-4 w-4" />
+        </button>
+      </div>
+      {visibleError && <p id={`${fieldId}-error`} role="alert" className="mt-1 text-xs text-red-500">{visibleError}</p>}
+      {open && !disabled && (!renderToBody ? (
         <div
           ref={popupRef}
           className="absolute left-0 z-50 shadow-lg rounded-lg bg-background border border-input"
@@ -522,7 +609,7 @@ export const DateRangePicker: React.FC<DateRangePickerProps> = ({
               </div>
             </div>
           )
-          return (require('react-dom') as any).createPortal(node, document.body)
+          return createPortal(node, document.body)
         })()
       ))}
     </div>

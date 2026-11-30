@@ -19,7 +19,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { Switch } from '@/components/ui/switch'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
-import { differenceInBusinessDays } from 'date-fns'
+import { differenceInBusinessDays, parseISO } from 'date-fns'
 import { EmployeeSelector } from './EmployeeSelector'
 import { MultiEmployeeSelector } from './MultiEmployeeSelector'
 import { RateInput } from './RateInput'
@@ -79,11 +79,12 @@ export function LoadingForm({
   isUpdating = false,
 }: LoadingFormProps) {
   const prospectiveId = useId()
+  const periodId = useId()
   // Извлекаем sectionId из breadcrumbs для загрузки этапов декомпозиции
   const sectionId = selectedBreadcrumbs?.find(b => b.type === 'section')?.id ?? null
 
-  const periodStart = formData.startDate ? new Date(formData.startDate) : undefined
-  const periodEnd = formData.endDate ? new Date(formData.endDate) : undefined
+  const periodStart = formData.startDate ? parseISO(formData.startDate) : undefined
+  const periodEnd = formData.endDate ? parseISO(formData.endDate) : undefined
   const businessDays =
     periodStart && periodEnd && !isNaN(periodStart.getTime()) && !isNaN(periodEnd.getTime())
       ? differenceInBusinessDays(periodEnd, periodStart) + 1
@@ -188,12 +189,14 @@ export function LoadingForm({
 
         {/* Даты */}
         <div>
-          <label className="block text-sm font-medium mb-2">Период загрузки <span className="text-muted-foreground">*</span></label>
+          <label htmlFor={periodId} className="block text-sm font-medium mb-2">Период загрузки <span className="text-muted-foreground">*</span></label>
           <div className="space-y-2">
             <DateRangePicker
+              inputId={periodId}
+              error={errors.startDate || errors.endDate}
               value={{
-                from: formData.startDate ? new Date(formData.startDate) : null,
-                to: formData.endDate ? new Date(formData.endDate) : null,
+                from: periodStart && !isNaN(periodStart.getTime()) ? periodStart : null,
+                to: periodEnd && !isNaN(periodEnd.getTime()) ? periodEnd : null,
               }}
               onChange={(range) => {
                 const start = formatLocalDate(range?.from ?? null)
@@ -203,6 +206,7 @@ export function LoadingForm({
               }}
               placeholder="дд.мм.гггг - дд.мм.гггг"
               hideSingleDateActions={true}
+              disabled={disabled}
             />
 
             {/* Информация о периоде */}
@@ -213,9 +217,6 @@ export function LoadingForm({
               </div>
             )}
 
-            {(errors.startDate || errors.endDate) && (
-              <p className="text-sm text-red-500">{errors.startDate || errors.endDate}</p>
-            )}
           </div>
         </div>
 

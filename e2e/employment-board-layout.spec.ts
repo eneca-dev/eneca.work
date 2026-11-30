@@ -1,6 +1,26 @@
 import { expect, test } from './fixtures/employment-board'
 
 test.describe('employment board layout', () => {
+  test('switches calendar months using the visible navigation buttons', async ({ employmentBoardPage }) => {
+    const trigger = employmentBoardPage.getByRole('button', { name: /Выбрать дату занятости/ })
+    const selectedDateLabel = await trigger.getAttribute('aria-label')
+    await trigger.click()
+
+    const dialog = employmentBoardPage.getByRole('dialog')
+    const grid = dialog.getByRole('grid')
+    const initialMonth = await grid.getAttribute('aria-label')
+    expect(initialMonth).toBeTruthy()
+    const navigation = dialog.getByRole('navigation')
+
+    // Real pointer clicks catch caption overlays that jsdom cannot reproduce.
+    await navigation.getByRole('button').nth(1).click()
+    await expect(grid).not.toHaveAttribute('aria-label', initialMonth!)
+    await navigation.getByRole('button').nth(0).click()
+    await expect(grid).toHaveAttribute('aria-label', initialMonth!)
+    await expect(trigger).toHaveAttribute('aria-label', selectedDateLabel!)
+    await expect(dialog).toBeVisible()
+  })
+
   test('keeps the side panel and project list independently scrollable', async ({ employmentBoardPage }) => {
     const viewport = employmentBoardPage.viewportSize()
     expect(viewport).not.toBeNull()
