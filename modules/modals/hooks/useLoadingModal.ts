@@ -13,6 +13,7 @@
 import { useState, useCallback, useMemo } from 'react'
 import { addDays } from 'date-fns'
 import { formatMinskDate } from '@/lib/timezone-utils'
+import { isValidLoadingDate } from '../lib/loading-dates'
 
 /**
  * Breadcrumb item для отображения пути
@@ -232,25 +233,16 @@ export function useLoadingModal(options: UseLoadingModalOptions): UseLoadingModa
 
     if (!formData.startDate.trim()) {
       newErrors.startDate = 'Укажите дату начала'
-    } else {
-      const dateRegex = /^\d{4}-\d{2}-\d{2}$/
-      if (!dateRegex.test(formData.startDate)) {
-        newErrors.startDate = 'Неверный формат даты (YYYY-MM-DD)'
-      }
+    } else if (!isValidLoadingDate(formData.startDate)) {
+      newErrors.startDate = 'Укажите существующую дату начала'
     }
 
     if (!formData.endDate.trim()) {
       newErrors.endDate = 'Укажите дату окончания'
-    } else {
-      const dateRegex = /^\d{4}-\d{2}-\d{2}$/
-      if (!dateRegex.test(formData.endDate)) {
-        newErrors.endDate = 'Неверный формат даты (YYYY-MM-DD)'
-      } else if (
-        formData.startDate &&
-        new Date(formData.startDate) > new Date(formData.endDate)
-      ) {
-        newErrors.endDate = 'Дата окончания не может быть раньше даты начала'
-      }
+    } else if (!isValidLoadingDate(formData.endDate)) {
+      newErrors.endDate = 'Укажите существующую дату окончания'
+    } else if (isValidLoadingDate(formData.startDate) && formData.startDate > formData.endDate) {
+      newErrors.endDate = 'Дата окончания не может быть раньше даты начала'
     }
 
     if (formData.rate < 0.01 || formData.rate > 10.0) {

@@ -24,14 +24,14 @@ function Calendar({
         month: "flex flex-col gap-4",
         month_caption: "relative flex h-8 items-center justify-center",
         caption_label: "text-sm font-medium",
-        nav: "absolute inset-x-3 top-3 flex items-center justify-between",
+        nav: "pointer-events-none absolute inset-x-3 top-3 z-10 flex items-center justify-between",
         button_previous: cn(
           buttonVariants({ variant: "outline" }),
-          "h-8 w-8 bg-transparent p-0 opacity-70 hover:opacity-100"
+          "pointer-events-auto h-8 w-8 bg-transparent p-0 opacity-70 hover:opacity-100"
         ),
         button_next: cn(
           buttonVariants({ variant: "outline" }),
-          "h-8 w-8 bg-transparent p-0 opacity-70 hover:opacity-100"
+          "pointer-events-auto h-8 w-8 bg-transparent p-0 opacity-70 hover:opacity-100"
         ),
         month_grid: "w-full border-collapse",
         weekdays: "flex",
