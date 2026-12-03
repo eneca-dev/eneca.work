@@ -18,7 +18,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@/components/ui/tooltip'
-import { getSectionColor } from './loading-bars-utils'
+import { getLoadingBarLabel, getSectionColor } from './loading-bars-utils'
 import { useStickyBarLabel } from './useStickyBarLabel'
 import type { MonthlyBarLoading } from './MonthlyLoadingBars'
 import { ProspectiveLoadingBadge } from './ProspectiveLoadingBadge'
@@ -46,6 +46,8 @@ interface LoadingBarButtonProps {
 
 export function LoadingBarButton({ bar, onLoadingClick }: LoadingBarButtonProps) {
   const isProspective = bar.loading.isProspective === true
+  // «Прочие работы»: на полосе объект из комментария вместо названия проекта
+  const label = getLoadingBarLabel(bar.loading)
   const tinyBadge = isProspective && bar.position.width < 16
   const compactBadge = bar.position.width < 200
   const stackedBadge = isProspective && bar.position.width < 52
@@ -72,7 +74,7 @@ export function LoadingBarButton({ bar, onLoadingClick }: LoadingBarButtonProps)
             width: bar.position.width,
             height: BAR_HEIGHT,
             top: BAR_TOP_OFFSET + bar.row * (BAR_HEIGHT + BAR_GAP),
-            backgroundColor: getSectionColor(bar.loading.projectId, bar.loading.sectionId, bar.loading.stageId, true),
+            backgroundColor: getSectionColor(bar.loading.projectId, bar.loading.sectionId, bar.loading.stageId, true, bar.loading.comment),
           }}
           onClick={() => onLoadingClick?.(bar.loading.id)}
           title={isProspective ? `Перспектива. ${PROSPECTIVE_LOADING_DESCRIPTION}` : undefined}
@@ -83,7 +85,7 @@ export function LoadingBarButton({ bar, onLoadingClick }: LoadingBarButtonProps)
               <span className="shrink-0 font-semibold">{bar.loading.rate}</span>
               <ProspectiveLoadingBadge compact={compactBadge} />
               {bar.position.width > 80 && (
-                <span className="truncate opacity-80">{bar.loading.projectName || bar.loading.sectionName || ''}</span>
+                <span className="truncate opacity-80">{label}</span>
               )}
             </span>
           ) : (
@@ -91,7 +93,7 @@ export function LoadingBarButton({ bar, onLoadingClick }: LoadingBarButtonProps)
               <span className="shrink-0 font-semibold">{bar.loading.rate}</span>
               {bar.position.width > 50 && (
                 <span ref={labelRef} className="inline-block truncate opacity-80">
-                  {bar.loading.projectName || bar.loading.sectionName || ''}
+                  {label}
                 </span>
               )}
             </>

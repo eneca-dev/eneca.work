@@ -95,7 +95,7 @@ export function loadingsToPeriods(loadings: SectionLoading[]): BarPeriod[] {
     startDate: parseISO(loading.startDate),
     endDate: parseISO(loading.endDate),
     rate: loading.rate,
-    color: getSectionColor(loading.projectId, loading.sectionId, loading.stageId, false),
+    color: getSectionColor(loading.projectId, loading.sectionId, loading.stageId, false, loading.comment),
     employeeName: loading.employeeName,
     projectName: loading.projectName || '',
     objectName: loading.objectName || '',
