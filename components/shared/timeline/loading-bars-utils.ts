@@ -137,11 +137,48 @@ function simpleHash(str: string): number {
 /** Кеш результатов — цвет детерминирован, нет смысла пересчитывать */
 const colorCache = new Map<string, string>()
 
+/**
+ * «Прочие работы» — общий проект для объектов, которых ещё нет в Worksection
+ * (перспективы, архив, запросы ГУП). Сам объект пишут в комментарии загрузки,
+ * например «Перспектива 1: СибТехПроект» (feature-DH-14).
+ */
+export const OTHER_WORKS_PROJECT_ID = 'e3088509-f2f8-46f2-9b99-2123c8337019'
+
+/**
+ * Название объекта внутри «Прочих работ» — это комментарий загрузки.
+ * Для обычных проектов и загрузок без комментария возвращает null.
+ */
+export function getOtherWorksObjectName(
+  projectId: string | undefined,
+  comment: string | null | undefined
+): string | null {
+  if (projectId !== OTHER_WORKS_PROJECT_ID) return null
+  const name = comment?.replace(/\s+/g, ' ').trim()
+  return name ? name : null
+}
+
+/**
+ * Подпись полосы загрузки: для «Прочих работ» с комментарием — сам объект
+ * из комментария, иначе название проекта (или раздела).
+ */
+export function getLoadingBarLabel(loading: {
+  projectId?: string
+  projectName?: string
+  sectionName?: string
+  comment?: string | null
+}): string {
+  return (
+    getOtherWorksObjectName(loading.projectId, loading.comment) ??
+    (loading.projectName || loading.sectionName || '')
+  )
+}
+
 export function getSectionColor(
   projectId: string | undefined,
   sectionId: string | null | undefined,
   stageId: string | undefined,
-  isDark: boolean
+  isDark: boolean,
+  comment?: string | null
 ): string {
   // 🎨 Системные проекты — фиксированный серый, не попадает в случайную палитру
   if (projectId) {
@@ -151,8 +188,14 @@ export function getSectionColor(
 
   const colors = isDark ? DARK_COLORS : LIGHT_COLORS
 
-  // Приоритет: projectId → sectionId → stageId
-  const hashString = projectId || sectionId || stageId
+  // «Прочие работы»: цвет по объекту из комментария, чтобы разные объекты
+  // одного отдела различались на графике. Регистр и лишние пробелы не важны.
+  const otherWorksObject = getOtherWorksObjectName(projectId, comment)
+
+  // Приоритет: объект «Прочих работ» → projectId → sectionId → stageId
+  const hashString = otherWorksObject
+    ? `other-works:${otherWorksObject.toLowerCase()}`
+    : projectId || sectionId || stageId
   if (!hashString) return colors[0]
 
   const cacheKey = `s_${hashString}_${isDark}`
@@ -519,7 +562,7 @@ export function calculateBarRenders(
       : endIdx
 
     // Определяем цвет на основе типа периода
-    const color = getSectionColor(period.projectId, period.sectionId, period.stageId, isDark)
+    const color = getSectionColor(period.projectId, period.sectionId, period.stageId, isDark, period.comment)
 
     // Создаем один непрерывный бар от начала до конца (включая нерабочие дни)
     const left = (timeUnits[actualStartIdx]?.left ?? actualStartIdx * cellWidth) + HORIZONTAL_GAP / 2
